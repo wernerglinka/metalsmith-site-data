@@ -57,7 +57,7 @@ export function buildPagesArtifact(files) {
     }
     pages[filePath] = {
       frontmatter,
-      content: file.contents ? file.contents.toString() : ''
+      content: Buffer.isBuffer(file.contents) ? file.contents.toString() : ''
     };
   }
   return pages;
@@ -92,13 +92,36 @@ export function buildDataArtifact(files, metadata) {
 }
 
 /**
+ * Resolve and check a `dest` option. The value becomes a key in the files
+ * object, which Metalsmith joins onto the build directory when it writes, so
+ * an absolute path or a `..` segment would place the artifact outside it.
+ * @param {*} dest - The user-supplied option
+ * @param {string} fallback - Default output path
+ * @returns {string} A build-relative path with forward slashes
+ */
+function resolveDest(dest, fallback) {
+  if (dest === undefined || dest === null) {
+    return fallback;
+  }
+  if (typeof dest !== 'string' || dest.trim() === '') {
+    throw new TypeError('metalsmith-site-data: option "dest" must be a non-empty string');
+  }
+  const normalized = dest.replace(/\\/g, '/');
+  const escapes = normalized.startsWith('/') || /^[a-zA-Z]:/.test(normalized) || normalized.split('/').includes('..');
+  if (escapes || normalized.includes('\0')) {
+    throw new Error(`metalsmith-site-data: option "dest" must be a path inside the build directory, got "${dest}"`);
+  }
+  return normalized;
+}
+
+/**
  * Plugin: snapshot page frontmatter to a build artifact.
  * @param {Object} [options]
  * @param {string} [options.dest='assets/pages.json'] - Output path in the build.
  * @returns {import('metalsmith').Plugin} Metalsmith plugin function.
  */
 export function pagesArtifact(options = {}) {
-  const dest = options.dest || 'assets/pages.json';
+  const dest = resolveDest(options.dest, 'assets/pages.json');
   return function metalsmithSiteDataPages(files, _metalsmith, done) {
     try {
       writeArtifact(files, dest, buildPagesArtifact(files));
@@ -119,7 +142,7 @@ export function pagesArtifact(options = {}) {
  * @returns {import('metalsmith').Plugin} Metalsmith plugin function.
  */
 export function dataArtifact(options = {}) {
-  const dest = options.dest || 'assets/site-data.json';
+  const dest = resolveDest(options.dest, 'assets/site-data.json');
   return function metalsmithSiteDataData(files, metalsmith, done) {
     try {
       writeArtifact(files, dest, buildDataArtifact(files, metalsmith.metadata()));

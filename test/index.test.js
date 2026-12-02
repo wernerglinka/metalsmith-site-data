@@ -1,9 +1,10 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
+import Metalsmith from 'metalsmith';
 import { buildPagesArtifact, buildDataArtifact, pagesArtifact, dataArtifact } from '../src/index.js';
 
-/** Run a plugin (files, metalsmith, done) and resolve when done is called. */
-function run(plugin, files, metalsmith = { metadata: () => ({}) }) {
+/** Run a plugin (files, metalsmith, done) against a real Metalsmith instance. */
+function run(plugin, files, metalsmith = Metalsmith(import.meta.dirname)) {
   return new Promise((resolve, reject) => {
     plugin(files, metalsmith, (err) => (err ? reject(err) : resolve(files)));
   });
@@ -94,10 +95,37 @@ describe('dataArtifact plugin', () => {
   it('writes data and collections from metadata', async () => {
     const a = { title: 'A' };
     const files = { 'blog/a.md': a };
-    const metalsmith = { metadata: () => ({ data: { site: { title: 'S' } }, collections: { blog: [a] } }) };
+    const metalsmith = Metalsmith(import.meta.dirname).metadata({
+      data: { site: { title: 'S' } },
+      collections: { blog: [a] }
+    });
     await run(dataArtifact(), files, metalsmith);
     const parsed = JSON.parse(files['assets/site-data.json'].contents.toString());
     assert.equal(parsed.data.site.title, 'S');
     assert.deepEqual(parsed.collections.blog, ['blog/a.md']);
+  });
+});
+
+describe('dest option', () => {
+  it('accepts a custom path inside the build', async () => {
+    const files = await run(pagesArtifact({ dest: 'data/pages.json' }), { 'a.md': { contents: Buffer.from('x') } });
+    assert.ok(files['data/pages.json']);
+  });
+
+  it('rejects a path that leaves the build directory', () => {
+    for (const dest of ['../pages.json', 'assets/../../pages.json', '/tmp/pages.json', 'C:\\pages.json']) {
+      assert.throws(() => pagesArtifact({ dest }), /inside the build directory/, dest);
+      assert.throws(() => dataArtifact({ dest }), /inside the build directory/, dest);
+    }
+  });
+
+  it('rejects a dest that is not a non-empty string', () => {
+    assert.throws(() => pagesArtifact({ dest: 42 }), /non-empty string/);
+    assert.throws(() => dataArtifact({ dest: '  ' }), /non-empty string/);
+  });
+
+  it('treats a page whose contents is not a Buffer as empty', () => {
+    const out = buildPagesArtifact({ 'a.md': { title: 'A', contents: 'not a buffer' } });
+    assert.equal(out['a.md'].content, '');
   });
 });
