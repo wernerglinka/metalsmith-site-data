@@ -93,13 +93,18 @@ each member up. The member paths it emits are therefore identical to the keys
 
 ## 6. Testing notes
 
-Tests are hermetic: they pass plain in-memory `files` objects and a minimal
-fake `metalsmith` (`{ metadata: () => ({...}) }`) to the builders and plugin
-factories, and assert on the returned/written JSON. The builders need no
-Metalsmith at all. This is appropriate here precisely because the plugins do so
-little — there is no framework behavior worth exercising a real instance for.
-If a future change starts depending on real Metalsmith behavior (path helpers,
-matching), switch those tests to a real `Metalsmith()` instance.
+Tests pass plain in-memory `files` objects and assert on the returned or
+written JSON. The builders are pure and need no Metalsmith at all. The plugin
+factories are run against a real `Metalsmith()` instance, with metadata set
+through `.metadata()`. Until December 2026 they were given a hand-made
+object with a `metadata` function; it was replaced because the folder
+standard rules out mocking Metalsmith, and a real instance costs nothing
+here.
+
+The `dest` option is checked when a plugin is created. It becomes a key in
+the files object, and Metalsmith joins keys onto the build directory when it
+writes, so an absolute path or a `..` segment would put the artifact
+outside the build.
 
 ## 7. Known sharp edges
 

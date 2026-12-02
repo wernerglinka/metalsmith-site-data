@@ -1,4 +1,4 @@
-#  - Development Context
+# metalsmith-site-data - Development Context
 
 This file gives Claude operational context for working in this plugin. Plugin
 behavior is documented in [README.md](README.md) and the architecture
@@ -52,7 +52,7 @@ packages:
 
 ```javascript
 // ❌                                    // ✅
-require('debug')('')           metalsmith.debug('')
+require('debug')('metalsmith-site-data')  metalsmith.debug('metalsmith-site-data')
 require('minimatch')(file, pattern)      metalsmith.match(pattern, file)
 process.env.NODE_ENV                     metalsmith.env('NODE_ENV')
 path.join(dir, file)                     metalsmith.path(file)
@@ -130,19 +130,25 @@ find. But default to reading.
 ```
 /
 ├── src/
-│   └── index.js              # Plugin entry — the canonical pattern
+│   └── index.js              # Both plugin factories and both builders
 ├── test/
 │   ├── index.test.js         # node:test against src/ directly
 │   └── fixtures/             # Sample files
 ├── docs/
-│   └── THEORY.md             # Architecture + invariants (fill in the stubs)
+│   └── THEORY.md             # Architecture + invariants
 └── .github/
     ├── workflows/            # test.yml, test-matrix.yml, claude-code.yml
     └── dependabot.yml
 ```
 
-## Plugin features
-This plugin uses standard synchronous processing.
+## Plugin shape
+
+The package has no default export. It exports two plugin factories,
+`pagesArtifact` and `dataArtifact`, which belong at different points of a
+pipeline (see THEORY section 4), and the two pure builders behind them,
+`buildPagesArtifact` and `buildDataArtifact`. Both plugins are synchronous
+and call `done`. The `dest` option is validated when a factory is called.
+
 ## Tooling
 
 - **Biome** for lint + format (single tool, single config: `biome.json`)
